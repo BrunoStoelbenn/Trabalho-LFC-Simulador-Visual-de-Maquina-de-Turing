@@ -1,0 +1,1 @@
+# Trabalho-LFC-Simulador-Visual-de-Maquina-de-Turing
