@@ -37,6 +37,7 @@ public final class Simulador {
     private final JTextField aceita = new JTextField("aceita");
     private final JTextField rejeita = new JTextField("rejeita");
     private final JTextField cadeia = new JTextField("0 0 1 1");
+    private final JTextArea historico = new JTextArea(9, 25);
     private final JTextArea regras = new JTextArea(REGRAS_EXEMPLO, 9, 40);
     private final JLabel situacao = new JLabel("Carregue uma máquina para iniciar.");
     private final JLabel ultima = new JLabel(" ");
@@ -102,6 +103,14 @@ public final class Simulador {
         passo.setEnabled(maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO);
     }
 
+    private void executarPasso() {
+        maquina.passo();
+        var regra = maquina.getUltimaTransicao();
+        historico.append("%d. (%s, %s) → (%s, %s, %c)%n".formatted(maquina.getPassos(),
+                regra.origem(), regra.ler(), regra.destino(), regra.escrever(), regra.direcao()));
+        historico.setCaretPosition(historico.getDocument().getLength());
+    }
+
     private void abrir() {
         JFrame janela = new JFrame("Simulador de Máquina de Turing");
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -122,7 +131,14 @@ public final class Simulador {
         formato.setLabelFor(regras);
         editor.add(formato, BorderLayout.NORTH);
         editor.add(new JScrollPane(regras), BorderLayout.CENTER);
-        conteudo.add(editor, BorderLayout.CENTER);
+        historico.setEditable(false);
+        JPanel painelHistorico = new JPanel(new BorderLayout(0, 4));
+        painelHistorico.add(new JLabel("Histórico de passos"), BorderLayout.NORTH);
+        painelHistorico.add(new JScrollPane(historico), BorderLayout.CENTER);
+        JPanel paineis = new JPanel(new GridLayout(1, 2, 8, 0));
+        paineis.add(editor);
+        paineis.add(painelHistorico);
+        conteudo.add(paineis, BorderLayout.CENTER);
 
         JButton carregar = new JButton("Carregar / reiniciar");
         carregar.addActionListener(evento -> {
@@ -130,6 +146,7 @@ public final class Simulador {
                 maquina = new MaquinaTuring(conjunto(estados), conjunto(entrada), conjunto(alfabeto),
                         branco.getText().strip(), inicial.getText().strip(), aceita.getText().strip(),
                         rejeita.getText().strip(), lerRegras(), elementos(cadeia.getText()));
+                historico.setText("Máquina carregada.\n");
                 atualizar();
             } catch (IllegalArgumentException erro) {
                 JOptionPane.showMessageDialog(janela, erro.getMessage(), "Definição inválida", JOptionPane.ERROR_MESSAGE);
@@ -137,13 +154,57 @@ public final class Simulador {
         });
         passo.setEnabled(false);
         passo.addActionListener(evento -> {
-            maquina.passo();
+            executarPasso();
             atualizar();
+        });
+        JButton executar = new JButton("Executar até 1.000 passos");
+        executar.addActionListener(evento -> {
+            if (maquina == null) {
+                return;
+            }
+            for (int i = 0; i < 1000 && maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO; i++) {
+                executarPasso();
+            }
+            if (maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO) {
+                historico.append("Limite de 1.000 passos atingido. A execução pode continuar.\n");
+            }
+            atualizar();
+        });
+        JButton exemplo = new JButton("Carregar exemplo");
+        exemplo.addActionListener(evento -> {
+            estados.setText("inicio busca volta confere aceita rejeita");
+            entrada.setText("0 1");
+            alfabeto.setText("0 1 X Y _");
+            branco.setText("_");
+            inicial.setText("inicio");
+            aceita.setText("aceita");
+            rejeita.setText("rejeita");
+            cadeia.setText("0 0 1 1");
+            regras.setText(REGRAS_EXEMPLO);
+            carregar.doClick(0);
+        });
+        JButton limpar = new JButton("Limpar");
+        limpar.addActionListener(evento -> {
+            for (JTextField campo : List.of(estados, entrada, alfabeto, branco, inicial, aceita, rejeita, cadeia)) {
+                campo.setText("");
+            }
+            regras.setText("");
+            historico.setText("");
+            maquina = null;
+            situacao.setText("Carregue uma máquina para iniciar.");
+            ultima.setText(" ");
+            celulas.removeAll();
+            celulas.revalidate();
+            celulas.repaint();
+            passo.setEnabled(false);
         });
 
         JPanel controles = new JPanel();
         controles.add(carregar);
         controles.add(passo);
+        controles.add(executar);
+        controles.add(exemplo);
+        controles.add(limpar);
         JPanel configuracao = new JPanel(new GridLayout(0, 1));
         configuracao.add(situacao);
         configuracao.add(ultima);
