@@ -1,73 +1,39 @@
-import java.util.Arrays;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
-public class Fita {
-    private String[] fita;
-    private String branco;
-    private int cabecote;
+public final class Fita {
+    private final Map<Long, String> celulas = new HashMap<>();
+    private final String branco;
+    private long cabecote;
 
-    public Fita(
-            String[] cadeia,
-            Set<String> alfabetoEntrada, 
-            Set<String> alfabetoFita,
-            String branco,
-            int tamanhoFita) {
-
-        // Ação semântica 1: símbolo branco precisa estar no alfabeto da fita e fora do alfabeto de entrada
-        if (!alfabetoFita.contains(branco) || alfabetoEntrada.contains(branco)) {
-            throw new IllegalArgumentException(
-                "Erro Semântico: O símbolo branco '" + branco +
-                "' deve pertencer ao alfabeto da fita e não ao alfabeto de entrada."
-            );
-        }
-
-        // Ação semântica 2: todos os símbolos da cadeia devem pertencer ao alfabeto de entrada
-        for (int i = 0; i < cadeia.length; i++) {
-            if (!alfabetoEntrada.contains(cadeia[i])) {
-                throw new IllegalArgumentException(
-                    "Erro Semântico: O símbolo '" + cadeia[i] +
-                    "' na posição " + i + " não pertence ao alfabeto de entrada definido."
-                );
-            }
-        }
-
+    public Fita(String[] cadeia, String branco) {
         this.branco = branco;
-        this.fita = new String[Math.max(tamanhoFita, cadeia.length + 10)];
-        Arrays.fill(this.fita, branco);
-
-        // Posiciona a cadeia na fita a partir do índice 0
         for (int i = 0; i < cadeia.length; i++) {
-            this.fita[i] = cadeia[i];
+            celulas.put((long) i, cadeia[i]);
         }
+    }
 
-        this.cabecote = 0;
+    public String ler(long posicao) {
+        return celulas.getOrDefault(posicao, branco);
     }
 
     public String ler() {
-        return fita[cabecote];
+        return ler(cabecote);
     }
 
-    public void escrever(String simbolo) {
-        fita[cabecote] = simbolo;
-    }
-
-    public void moverDireita() {
-        if (cabecote + 1 < fita.length) {
-            cabecote++;
+    void escrever(String simbolo) {
+        if (branco.equals(simbolo)) {
+            celulas.remove(cabecote);
+        } else {
+            celulas.put(cabecote, simbolo);
         }
     }
 
-    public void moverEsquerda() {
-        if (cabecote - 1 >= 0) {
-            cabecote--;
-        }
+    void mover(char direcao) {
+        cabecote += direcao == 'D' ? 1 : -1;
     }
 
-    public String[] getFita() {
-        return fita;
-    }
-
-    public int getCabecote() {
+    public long getCabecote() {
         return cabecote;
     }
 }
