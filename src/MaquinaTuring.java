@@ -3,10 +3,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Máquina de Turing determinística com estados de aceitação e de rejeição.
+ * Valida a definição no construtor e executa um passo por vez.
+ */
 public final class MaquinaTuring {
+    /** Situação atual da execução da máquina. */
     public enum Situacao { EM_EXECUCAO, ACEITA, REJEITADA, SEM_TRANSICAO }
 
+    /** Regra δ(origem, ler) = (destino, escrever, direcao), com direção 'D' ou 'E'. */
     public record Transicao(String origem, String ler, String destino, String escrever, char direcao) {}
+    /** Par (estado, símbolo lido) usado para buscar a transição na tabela. */
     private record Chave(String estado, String simbolo) {}
 
     private final Map<Chave, Transicao> tabela = new HashMap<>();
@@ -18,6 +25,12 @@ public final class MaquinaTuring {
     private Situacao situacao;
     private Transicao ultimaTransicao;
 
+    /**
+     * Cria a máquina a partir da sua definição formal e da cadeia de entrada.
+     * Verifica se os alfabetos, os estados, a cadeia e as transições são consistentes
+     * (e se a máquina é determinística), lançando IllegalArgumentException caso não sejam.
+     * Em seguida monta a fita, coloca a máquina no estado inicial e calcula a situação inicial.
+     */
     public MaquinaTuring(Set<String> estados, Set<String> entrada, Set<String> alfabetoFita,
                          String branco, String inicial, String aceitacao, String rejeicao,
                          List<Transicao> regras, String[] cadeia) {
@@ -56,6 +69,10 @@ public final class MaquinaTuring {
         atualizarSituacao();
     }
 
+    /**
+     * Recalcula a situação da máquina: aceita, rejeitada, parada por falta de
+     * transição para (estado, símbolo lido) ou ainda em execução.
+     */
     private void atualizarSituacao() {
         if (aceitacao.equals(estado)) {
             situacao = Situacao.ACEITA;
@@ -68,6 +85,11 @@ public final class MaquinaTuring {
         }
     }
 
+    /**
+     * Executa um único passo: aplica a transição correspondente ao estado atual e ao
+     * símbolo sob o cabeçote (escreve, move o cabeçote e troca de estado).
+     * Se a máquina já parou, nada é feito. Retorna a situação após o passo.
+     */
     public Situacao passo() {
         if (situacao == Situacao.EM_EXECUCAO) {
             ultimaTransicao = tabela.get(new Chave(estado, fita.ler()));
@@ -80,9 +102,14 @@ public final class MaquinaTuring {
         return situacao;
     }
 
+    /** Retorna a fita da máquina. */
     public Fita getFita() { return fita; }
+    /** Retorna o estado atual. */
     public String getEstado() { return estado; }
+    /** Retorna quantos passos já foram executados. */
     public long getPassos() { return passos; }
+    /** Retorna a situação atual da execução. */
     public Situacao getSituacao() { return situacao; }
+    /** Retorna a última transição aplicada (null se nenhum passo foi executado). */
     public Transicao getUltimaTransicao() { return ultimaTransicao; }
 }

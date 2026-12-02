@@ -12,7 +12,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 
+/** Interface gráfica (Swing) para definir uma máquina de Turing e executá-la passo a passo ou animada. */
 public final class Simulador {
+    /** Transições do exemplo: máquina que reconhece a linguagem 0^n 1^n (n >= 0). */
     private static final String REGRAS_EXEMPLO = """
             inicio X inicio X D
             inicio 0 busca X D
@@ -60,38 +62,45 @@ public final class Simulador {
     private final JPanel painelCelulas = new JPanel(new GridLayout(1, 11));
 
     private MaquinaTuring maquina;
+    /** Timer da execução automática: a cada disparo avança um passo. */
     private final Timer timerAnimacao = new Timer(450, e -> avancar(1));
 
+    /** Cria um campo de texto com fonte monoespaçada e o texto inicial informado. */
     private static JTextField criarCampoTexto(String texto) {
         JTextField campo = new JTextField(texto, 1);
         campo.setFont(MONO);
         return campo;
     }
 
+    /** Cria um rótulo com HTML desativado (o texto digitado pelo usuário é mostrado literalmente). */
     private static JLabel rotulo(String texto) {
         JLabel rotulo = new JLabel(texto);
         rotulo.putClientProperty("html.disable", true);
         return rotulo;
     }
 
+    /** Cria um rótulo em negrito, usado como título de seção. */
     private static JLabel titulo(String texto) {
         JLabel rotulo = rotulo(texto);
         rotulo.setFont(rotulo.getFont().deriveFont(Font.BOLD));
         return rotulo;
     }
 
+    /** Cria um botão com margens internas padronizadas. */
     private static JButton botao(String texto) {
         JButton botao = new JButton(texto);
         botao.setMargin(new Insets(4, 10, 4, 10));
         return botao;
     }
 
+    /** Cria um painel transparente que organiza componentes lado a lado, alinhados à esquerda. */
     private static JPanel linha() {
         JPanel painel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         painel.setOpaque(false);
         return painel;
     }
 
+    /** Agrupa um componente com um rótulo acima dele (nome do campo). */
     private static JPanel campo(String nome, JComponent componente) {
         JPanel grupo = new JPanel(new BorderLayout(0, 3));
         grupo.setOpaque(false);
@@ -102,20 +111,27 @@ public final class Simulador {
         return grupo;
     }
 
+    /** Configura a área de texto (fonte e margens) e a coloca dentro de uma barra de rolagem. */
     private static JScrollPane editor(JTextArea area) {
         area.setFont(MONO);
         area.setMargin(new Insets(7, 9, 7, 9));
         return new JScrollPane(area);
     }
 
+    /** Divide o texto em elementos separados por espaços (vetor vazio se o texto estiver em branco). */
     private static String[] elementos(String texto) {
         return texto.isBlank() ? new String[0] : texto.strip().split("\\p{javaWhitespace}+");
     }
 
+    /** Converte o conteúdo de um campo de texto em um conjunto de símbolos/estados. */
     private static Set<String> conjunto(JTextField campo) {
         return new HashSet<>(Arrays.asList(elementos(campo.getText())));
     }
 
+    /**
+     * Lê as transições digitadas, uma por linha, no formato "origem leitura destino escrita direção".
+     * Linhas vazias são ignoradas; linhas mal formatadas geram IllegalArgumentException.
+     */
     private List<MaquinaTuring.Transicao> lerRegras() {
         List<MaquinaTuring.Transicao> resultado = new ArrayList<>();
         String[] linhas = regras.getText().split("\\R");
@@ -133,15 +149,18 @@ public final class Simulador {
         return resultado;
     }
 
+    /** Para a execução automática e volta o texto do botão para "Executar". */
     private void pararAnimacao() {
         timerAnimacao.stop();
         btnPlayPause.setText("Executar");
     }
 
+    /** Indica se existe uma máquina carregada que ainda não parou. */
     private boolean podeExecutar() {
         return maquina != null && maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO;
     }
 
+    /** Habilita ou desabilita os botões de execução e o controle de velocidade conforme a máquina pode continuar. */
     private void atualizarControles() {
         boolean habilitado = podeExecutar();
         btnPasso.setEnabled(habilitado);
@@ -153,12 +172,14 @@ public final class Simulador {
         }
     }
 
+    /** Mostra um texto na área de mensagens com a cor indicada. */
     private void mostrarMensagem(String texto, Color cor) {
         mensagem.setForeground(cor);
         mensagem.setText(texto);
         mensagem.setCaretPosition(0);
     }
 
+    /** Descarta a máquina atual e volta a tela ao estado inicial, exibindo a mensagem informada. */
     private void descarregar(String texto) {
         pararAnimacao();
         maquina = null;
@@ -174,6 +195,10 @@ public final class Simulador {
         atualizarControles();
     }
 
+    /**
+     * Cria a máquina a partir dos campos preenchidos e mostra o estado inicial.
+     * Se a definição for inválida, descarta a máquina e exibe o erro em vermelho.
+     */
     private void carregar() {
         pararAnimacao();
         try {
@@ -192,6 +217,11 @@ public final class Simulador {
         }
     }
 
+    /**
+     * Atualiza os indicadores (estado, passos, cabeçote, situação), a mensagem explicando
+     * a última transição, o desenho da fita e os controles. Se limiteAtingido for true,
+     * avisa que o limite de 1.000 passos foi alcançado.
+     */
     private void atualizar(boolean limiteAtingido) {
         lblEstado.setText(maquina.getEstado());
         lblEstado.setToolTipText(maquina.getEstado());
@@ -227,6 +257,10 @@ public final class Simulador {
         atualizarControles();
     }
 
+    /**
+     * Desenha as 11 células da fita centradas no cabeçote (5 de cada lado), mostrando
+     * a posição e o símbolo de cada uma. A célula sob o cabeçote fica destacada.
+     */
     private void desenharFita() {
         painelCelulas.removeAll();
         Fita fita = maquina == null ? null : maquina.getFita();
@@ -267,6 +301,10 @@ public final class Simulador {
         painelCelulas.repaint();
     }
 
+    /**
+     * Executa até "limite" passos (parando antes se a máquina terminar), registra cada
+     * transição aplicada no histórico e atualiza a tela.
+     */
     private void avancar(int limite) {
         if (!podeExecutar()) {
             return;
@@ -288,6 +326,7 @@ public final class Simulador {
         atualizar(limiteAtingido);
     }
 
+    /** Preenche todos os campos com a máquina de exemplo (0^n 1^n) e a carrega. */
     private void preencherExemplo() {
         estados.setText("inicio busca volta confere aceita rejeita");
         entrada.setText("0 1");
@@ -302,10 +341,16 @@ public final class Simulador {
         carregar();
     }
 
+    /**
+     * Monta todos os componentes da janela: painel de definição (campos e transições),
+     * painel de execução (cadeia, fita, indicadores, controles e histórico) e as ações dos botões.
+     * Também carrega o exemplo inicial.
+     */
     private JPanel montarInterface() {
         List<JTextComponent> editores = List.of(estados, entrada, alfabeto, branco,
                 inicial, aceita, rejeita, cadeia, regras);
         DocumentListener alteracao = new DocumentListener() {
+            // Se a configuração for editada com uma máquina carregada, descarta essa máquina
             private void invalidar() {
                 if (maquina != null) {
                     descarregar("Configuração alterada. Use Carregar / reiniciar para aplicar.");
@@ -318,21 +363,25 @@ public final class Simulador {
         };
         editores.forEach(editor -> editor.getDocument().addDocumentListener(alteracao));
 
+        // Ações dos botões
         JButton btnCarregar = botao("Carregar / reiniciar");
         JButton btnExemplo = botao("Restaurar exemplo");
         JButton btnLimpar = botao("Limpar tudo");
         cadeia.addActionListener(e -> carregar());
         btnCarregar.addActionListener(e -> carregar());
         btnExemplo.addActionListener(e -> preencherExemplo());
+        // Limpar tudo: descarta a máquina e apaga todos os campos
         btnLimpar.addActionListener(e -> {
             descarregar("Preencha a definição ou restaure o exemplo.");
             editores.forEach(editor -> editor.setText(""));
             estados.requestFocusInWindow();
         });
+        // Próximo passo: executa uma única transição
         btnPasso.addActionListener(e -> {
             pararAnimacao();
             avancar(1);
         });
+        // Executar/Pausar: liga ou desliga a execução automática
         btnPlayPause.addActionListener(e -> {
             if (timerAnimacao.isRunning()) {
                 pararAnimacao();
@@ -343,16 +392,19 @@ public final class Simulador {
             }
             atualizar(false);
         });
+        // Até 1.000 passos: executa de uma vez, com limite para evitar laço infinito
         btnLote.addActionListener(e -> {
             pararAnimacao();
             avancar(1000);
         });
+        // Controle de velocidade da execução automática (invertido: para a direita = mais rápido)
         sliderVelocidade.setOpaque(false);
         sliderVelocidade.setInverted(true);
         sliderVelocidade.setPreferredSize(new Dimension(92, 24));
         sliderVelocidade.setToolTipText("Arraste para a direita para acelerar");
         sliderVelocidade.addChangeListener(e -> timerAnimacao.setDelay(sliderVelocidade.getValue()));
 
+        // Painel da esquerda: definição da máquina
         JPanel campos = new JPanel();
         campos.setLayout(new BoxLayout(campos, BoxLayout.Y_AXIS));
         campos.setOpaque(false);
@@ -384,6 +436,7 @@ public final class Simulador {
         acoes.add(btnLimpar);
         definicao.add(acoes, BorderLayout.SOUTH);
 
+        // Painel da direita: entrada, fita, indicadores, controles e histórico
         JPanel entradaTeste = campo("Cadeia de entrada", cadeia);
         entradaTeste.add(btnCarregar, BorderLayout.EAST);
         cadeia.setToolTipText("Separe os símbolos por espaços. Vazio testa a palavra vazia.");
@@ -450,6 +503,7 @@ public final class Simulador {
         return raiz;
     }
 
+    /** Coloca um rótulo acima de um componente em um painel transparente. */
     private static JPanel campoPainel(JLabel rotulo, JComponent conteudo) {
         JPanel painel = new JPanel(new BorderLayout(0, 4));
         painel.setOpaque(false);
@@ -458,6 +512,7 @@ public final class Simulador {
         return painel;
     }
 
+    /** Adiciona o componente como uma linha do painel vertical, seguido de um espaço de "espaco" pixels. */
     private static void adicionarLinha(JPanel painel, JComponent componente, int espaco) {
         componente.setAlignmentX(Component.LEFT_ALIGNMENT);
         componente.setMaximumSize(new Dimension(Integer.MAX_VALUE, componente.getPreferredSize().height));
@@ -465,6 +520,7 @@ public final class Simulador {
         painel.add(Box.createVerticalStrut(espaco));
     }
 
+    /** Aplica a aparência do sistema operacional, cria a janela principal e a exibe. */
     private void abrir() {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
@@ -481,6 +537,7 @@ public final class Simulador {
         janela.setVisible(true);
     }
 
+    /** Ponto de entrada: abre a interface na thread de eventos do Swing. */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new Simulador().abrir());
     }
