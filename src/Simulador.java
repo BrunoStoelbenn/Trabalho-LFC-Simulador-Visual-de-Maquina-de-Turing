@@ -7,7 +7,10 @@ import java.util.Set;
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
+import javax.swing.border.MatteBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 
 public final class Simulador {
     private static final String REGRAS_EXEMPLO = """
@@ -31,26 +34,9 @@ public final class Simulador {
             confere _ aceita _ D
             """;
 
-    // Paleta de cores
-    private static final Color COR_FUNDO = new Color(244, 246, 249);
-    private static final Color COR_CARTAO = Color.WHITE;
-    private static final Color COR_BORDA = new Color(214, 220, 229);
-    private static final Color COR_TEXTO = new Color(30, 41, 59);
-    private static final Color COR_TEXTO_SUAVE = new Color(100, 116, 139);
-    private static final Color COR_PRIMARIA = new Color(37, 99, 235);
-    private static final Color COR_CABECOTE_FUNDO = new Color(239, 246, 255);
-    private static final Color COR_SUCESSO = new Color(22, 163, 74);
-    private static final Color COR_ERRO = new Color(220, 38, 38);
+    private static final Color ERRO = new Color(166, 42, 35);
+    private static final Font MONO = new Font("Monospaced", Font.PLAIN, 13);
 
-    // Fontes
-    private static final Font FONTE_UI = new Font("SansSerif", Font.PLAIN, 13);
-    private static final Font FONTE_UI_NEGRITO = new Font("SansSerif", Font.BOLD, 13);
-    private static final Font FONTE_TITULO = new Font("SansSerif", Font.BOLD, 18);
-    private static final Font FONTE_DESTAQUE = new Font("SansSerif", Font.BOLD, 15);
-    private static final Font FONTE_MONO = new Font("Monospaced", Font.PLAIN, 13);
-    private static final Font FONTE_CELULA = new Font("Monospaced", Font.BOLD, 24);
-
-    // Campos de configuração
     private final JTextField estados = criarCampoTexto("inicio busca volta confere aceita rejeita");
     private final JTextField entrada = criarCampoTexto("0 1");
     private final JTextField alfabeto = criarCampoTexto("0 1 X Y _");
@@ -60,100 +46,70 @@ public final class Simulador {
     private final JTextField rejeita = criarCampoTexto("rejeita");
     private final JTextField cadeia = criarCampoTexto("0 0 1 1");
 
-    // Componentes de simulação
-    private final JTextArea historico = new JTextArea(8, 30);
-    private final JTextArea regras = new JTextArea(REGRAS_EXEMPLO, 14, 40);
-    private final JLabel lblEstado = new JLabel("-");
-    private final JLabel lblPassos = new JLabel("0");
-    private final JLabel lblSituacao = new JLabel("Aguardando carregamento");
-    private final JLabel lblExplicacao = new JLabel("Clique em \"Carregar / Reiniciar\" para preparar a fita.");
-    private final JButton btnPasso = criarBotao("Próximo passo", false);
-    private final JButton btnPlayPause = criarBotao("Play", false);
+    private final JTextArea historico = new JTextArea();
+    private final JTextArea regras = new JTextArea(REGRAS_EXEMPLO, 12, 24);
+    private final JLabel lblEstado = rotulo("—");
+    private final JLabel lblPassos = rotulo("0");
+    private final JLabel lblSituacao = rotulo("Aguardando carregamento");
+    private final JLabel lblCabecote = rotulo("Cabeçote: —");
+    private final JTextArea mensagem = new JTextArea(2, 1);
+    private final JButton btnPasso = botao("Próximo passo");
+    private final JButton btnPlayPause = botao("Executar");
+    private final JButton btnLote = botao("Até 1.000 passos");
     private final JSlider sliderVelocidade = new JSlider(80, 1200, 450);
-    private final JPanel painelCelulas = new JPanel(new GridLayout(1, 11, 8, 0));
+    private final JPanel painelCelulas = new JPanel(new GridLayout(1, 11));
 
     private MaquinaTuring maquina;
-    private Timer timerAnimacao;
+    private final Timer timerAnimacao = new Timer(450, e -> avancar(1));
 
     private static JTextField criarCampoTexto(String texto) {
-        JTextField campo = new JTextField(texto);
-        campo.setFont(FONTE_MONO);
-        campo.setForeground(COR_TEXTO);
-        campo.setBorder(new CompoundBorder(
-                new LineBorder(COR_BORDA, 1, true),
-                new EmptyBorder(6, 8, 6, 8)));
+        JTextField campo = new JTextField(texto, 1);
+        campo.setFont(MONO);
         return campo;
     }
 
-    private static JButton criarBotao(String texto, boolean primario) {
+    private static JLabel rotulo(String texto) {
+        JLabel rotulo = new JLabel(texto);
+        rotulo.putClientProperty("html.disable", true);
+        return rotulo;
+    }
+
+    private static JLabel titulo(String texto) {
+        JLabel rotulo = rotulo(texto);
+        rotulo.setFont(rotulo.getFont().deriveFont(Font.BOLD));
+        return rotulo;
+    }
+
+    private static JButton botao(String texto) {
         JButton botao = new JButton(texto);
-        botao.setFont(FONTE_UI_NEGRITO);
-        botao.setFocusPainted(false);
-        botao.setContentAreaFilled(false);
-        botao.setOpaque(true);
-        botao.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        botao.setBorder(new CompoundBorder(
-                new LineBorder(primario ? COR_PRIMARIA : COR_BORDA, 1, true),
-                new EmptyBorder(7, 14, 7, 14)));
-        if (primario) {
-            botao.setBackground(COR_PRIMARIA);
-            botao.setForeground(Color.WHITE);
-        } else {
-            botao.setBackground(Color.WHITE);
-            botao.setForeground(COR_TEXTO);
-        }
+        botao.setMargin(new Insets(4, 10, 4, 10));
         return botao;
     }
 
-    private static JPanel criarCartao(String titulo) {
-        JPanel cartao = new JPanel(new BorderLayout(0, 8));
-        cartao.setBackground(COR_CARTAO);
-        cartao.setBorder(new CompoundBorder(
-                new LineBorder(COR_BORDA, 1, true),
-                new EmptyBorder(12, 14, 12, 14)));
-
-        if (titulo != null && !titulo.isBlank()) {
-            JLabel rotulo = new JLabel(titulo);
-            rotulo.setFont(FONTE_UI_NEGRITO);
-            rotulo.setForeground(COR_TEXTO_SUAVE);
-            cartao.add(rotulo, BorderLayout.NORTH);
-        }
-        return cartao;
+    private static JPanel linha() {
+        JPanel painel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        painel.setOpaque(false);
+        return painel;
     }
 
-    private static JPanel criarBlocoIndicador(String titulo, JLabel valor) {
-        JPanel bloco = new JPanel(new BorderLayout(0, 4));
-        bloco.setBackground(new Color(248, 250, 252));
-        bloco.setBorder(new CompoundBorder(
-                new LineBorder(COR_BORDA, 1, true),
-                new EmptyBorder(8, 12, 8, 12)));
-
-        JLabel rotulo = new JLabel(titulo);
-        rotulo.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        rotulo.setForeground(COR_TEXTO_SUAVE);
-
-        valor.setFont(FONTE_DESTAQUE);
-        valor.setForeground(COR_TEXTO);
-
-        bloco.add(rotulo, BorderLayout.NORTH);
-        bloco.add(valor, BorderLayout.CENTER);
-        return bloco;
-    }
-
-    private static void adicionarCampo(JPanel painel, String nome, JTextField campo) {
-        JPanel grupo = new JPanel(new BorderLayout(0, 4));
+    private static JPanel campo(String nome, JComponent componente) {
+        JPanel grupo = new JPanel(new BorderLayout(0, 3));
         grupo.setOpaque(false);
-        JLabel rotulo = new JLabel(nome);
-        rotulo.setFont(FONTE_UI);
-        rotulo.setForeground(COR_TEXTO_SUAVE);
-        rotulo.setLabelFor(campo);
+        JLabel rotulo = rotulo(nome);
+        rotulo.setLabelFor(componente);
         grupo.add(rotulo, BorderLayout.NORTH);
-        grupo.add(campo, BorderLayout.CENTER);
-        painel.add(grupo);
+        grupo.add(componente, BorderLayout.CENTER);
+        return grupo;
+    }
+
+    private static JScrollPane editor(JTextArea area) {
+        area.setFont(MONO);
+        area.setMargin(new Insets(7, 9, 7, 9));
+        return new JScrollPane(area);
     }
 
     private static String[] elementos(String texto) {
-        return texto.isBlank() ? new String[0] : texto.strip().split("\\s+");
+        return texto.isBlank() ? new String[0] : texto.strip().split("\\p{javaWhitespace}+");
     }
 
     private static Set<String> conjunto(JTextField campo) {
@@ -178,348 +134,351 @@ public final class Simulador {
     }
 
     private void pararAnimacao() {
-        if (timerAnimacao != null && timerAnimacao.isRunning()) {
-            timerAnimacao.stop();
-        }
-        btnPlayPause.setText("Play");
+        timerAnimacao.stop();
+        btnPlayPause.setText("Executar");
     }
 
-    private void atualizar() {
-        lblEstado.setText(maquina.getEstado());
-        lblPassos.setText(Long.toString(maquina.getPassos()));
+    private boolean podeExecutar() {
+        return maquina != null && maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO;
+    }
 
-        String textoSituacao = switch (maquina.getSituacao()) {
-            case EM_EXECUCAO -> "Em execução";
-            case ACEITA -> "Cadeia aceita";
-            case REJEITADA -> "Cadeia rejeitada";
-            case SEM_TRANSICAO -> "Parada (sem transição)";
-        };
-        lblSituacao.setText(textoSituacao);
-        lblSituacao.setForeground(switch (maquina.getSituacao()) {
-            case EM_EXECUCAO -> COR_PRIMARIA;
-            case ACEITA -> COR_SUCESSO;
-            case REJEITADA, SEM_TRANSICAO -> COR_ERRO;
-        });
-
-        MaquinaTuring.Transicao regra = maquina.getUltimaTransicao();
-        if (regra == null) {
-            lblExplicacao.setText("Máquina pronta no estado inicial \"" + maquina.getEstado()
-                    + "\". Clique em \"Próximo passo\" ou \"Play\".");
-        } else {
-            String dirTexto = regra.direcao() == 'D' ? "Direita (D)" : "Esquerda (E)";
-            lblExplicacao.setText("<html>No estado <b>" + regra.origem()
-                    + "</b>, leu <b>" + regra.ler()
-                    + "</b> &rarr; escreveu <b>" + regra.escrever()
-                    + "</b>, moveu para a <b>" + dirTexto
-                    + "</b> e foi para o estado <b>" + regra.destino() + "</b>.</html>");
-        }
-
-        Fita fita = maquina.getFita();
-        long cabecote = fita.getCabecote();
-        painelCelulas.removeAll();
-
-        for (long posicao = cabecote - 5; posicao <= cabecote + 5; posicao++) {
-            boolean ativa = (posicao == cabecote);
-            JPanel celula = new JPanel(new BorderLayout(0, 4));
-            celula.setBackground(ativa ? COR_CABECOTE_FUNDO : Color.WHITE);
-            celula.setBorder(new CompoundBorder(
-                    new LineBorder(ativa ? COR_PRIMARIA : COR_BORDA, ativa ? 2 : 1, true),
-                    new EmptyBorder(8, 4, 8, 4)));
-
-            JLabel indice = new JLabel(Long.toString(posicao), SwingConstants.CENTER);
-            indice.setFont(new Font("SansSerif", Font.PLAIN, 11));
-            indice.setForeground(ativa ? COR_PRIMARIA : COR_TEXTO_SUAVE);
-
-            JLabel simbolo = new JLabel(fita.ler(posicao), SwingConstants.CENTER);
-            simbolo.setFont(FONTE_CELULA);
-            simbolo.setForeground(ativa ? COR_PRIMARIA : COR_TEXTO);
-
-            JLabel seta = new JLabel(ativa ? "▲ LER" : " ", SwingConstants.CENTER);
-            seta.setFont(new Font("SansSerif", Font.BOLD, 10));
-            seta.setForeground(COR_PRIMARIA);
-
-            celula.add(indice, BorderLayout.NORTH);
-            celula.add(simbolo, BorderLayout.CENTER);
-            celula.add(seta, BorderLayout.SOUTH);
-            painelCelulas.add(celula);
-        }
-
-        painelCelulas.revalidate();
-        painelCelulas.repaint();
-
-        boolean executando = maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO;
-        btnPasso.setEnabled(executando);
-        btnPlayPause.setEnabled(executando);
-        if (!executando) {
+    private void atualizarControles() {
+        boolean habilitado = podeExecutar();
+        btnPasso.setEnabled(habilitado);
+        btnPlayPause.setEnabled(habilitado);
+        btnLote.setEnabled(habilitado);
+        sliderVelocidade.setEnabled(habilitado);
+        if (!habilitado) {
             pararAnimacao();
         }
     }
 
-    private void executarPasso() {
-        maquina.passo();
+    private void mostrarMensagem(String texto, Color cor) {
+        mensagem.setForeground(cor);
+        mensagem.setText(texto);
+        mensagem.setCaretPosition(0);
+    }
+
+    private void descarregar(String texto) {
+        pararAnimacao();
+        maquina = null;
+        historico.setText("");
+        lblEstado.setText("—");
+        lblEstado.setToolTipText(null);
+        lblPassos.setText("0");
+        lblCabecote.setText("Cabeçote: —");
+        lblSituacao.setText("Aguardando carregamento");
+        lblSituacao.setForeground(UIManager.getColor("Label.foreground"));
+        mostrarMensagem(texto, UIManager.getColor("Label.foreground"));
+        desenharFita();
+        atualizarControles();
+    }
+
+    private void carregar() {
+        pararAnimacao();
+        try {
+            maquina = new MaquinaTuring(
+                    conjunto(estados), conjunto(entrada), conjunto(alfabeto),
+                    branco.getText().strip(), inicial.getText().strip(),
+                    aceita.getText().strip(), rejeita.getText().strip(),
+                    lerRegras(), elementos(cadeia.getText()));
+            historico.setText("");
+            atualizar(false);
+        } catch (IllegalArgumentException erro) {
+            descarregar("");
+            lblSituacao.setText("Definição inválida");
+            lblSituacao.setForeground(ERRO);
+            mostrarMensagem(erro.getMessage(), ERRO);
+        }
+    }
+
+    private void atualizar(boolean limiteAtingido) {
+        lblEstado.setText(maquina.getEstado());
+        lblEstado.setToolTipText(maquina.getEstado());
+        lblPassos.setText(Long.toString(maquina.getPassos()));
+        Fita fita = maquina.getFita();
+        lblCabecote.setText("Cabeçote: " + fita.getCabecote());
+
+        var situacao = maquina.getSituacao();
+        lblSituacao.setText(switch (situacao) {
+            case EM_EXECUCAO -> timerAnimacao.isRunning() ? "Em execução" : "Pronta para avançar";
+            case ACEITA -> "Cadeia aceita";
+            case REJEITADA -> "Cadeia rejeitada";
+            case SEM_TRANSICAO -> "Parada sem transição";
+        });
+        lblSituacao.setForeground(switch (situacao) {
+            case EM_EXECUCAO, ACEITA -> UIManager.getColor("Label.foreground");
+            case REJEITADA, SEM_TRANSICAO -> ERRO;
+        });
+
         var regra = maquina.getUltimaTransicao();
-        if (regra != null) {
-            historico.append("%d. (%s, %s) → (%s, %s, %c)%n".formatted(
+        String detalhe = regra == null ? "Símbolo sob o cabeçote: " + fita.ler() + "."
+                : "Em %s, leu %s, escreveu %s, moveu para a %s e entrou em %s."
+                        .formatted(regra.origem(), regra.ler(), regra.escrever(),
+                                regra.direcao() == 'D' ? "direita" : "esquerda", regra.destino());
+        if (situacao == MaquinaTuring.Situacao.SEM_TRANSICAO) {
+            detalhe = "Não há regra para (%s, %s).".formatted(maquina.getEstado(), fita.ler());
+        }
+        if (limiteAtingido) {
+            detalhe = "Limite de 1.000 passos atingido. A execução pode continuar. " + detalhe;
+        }
+        mostrarMensagem(detalhe, UIManager.getColor("Label.foreground"));
+        desenharFita();
+        atualizarControles();
+    }
+
+    private void desenharFita() {
+        painelCelulas.removeAll();
+        Fita fita = maquina == null ? null : maquina.getFita();
+        long centro = fita == null ? 0 : fita.getCabecote();
+        Color borda = UIManager.getColor("Separator.foreground");
+        Color fundoSelecao = historico.getSelectionColor();
+        Color textoSelecao = historico.getSelectedTextColor();
+        for (int deslocamento = -5; deslocamento <= 5; deslocamento++) {
+            long posicao = centro + deslocamento;
+            boolean ativa = fita != null && deslocamento == 0;
+            JPanel celula = new JPanel(new BorderLayout(0, 4));
+            celula.setBackground(ativa ? fundoSelecao : historico.getBackground());
+            celula.setBorder(new CompoundBorder(
+                    new MatteBorder(1, deslocamento == -5 ? 1 : 0, 1, 1, borda),
+                    new EmptyBorder(4, 2, 4, 2)));
+
+            JLabel indice = rotulo(fita == null ? " " : Long.toString(posicao));
+            indice.setHorizontalAlignment(SwingConstants.CENTER);
+            indice.setFont(MONO.deriveFont(11f));
+            if (ativa) {
+                indice.setForeground(textoSelecao);
+            }
+
+            String valor = fita == null ? " " : fita.ler(posicao);
+            JLabel simbolo = rotulo(valor);
+            simbolo.setHorizontalAlignment(SwingConstants.CENTER);
+            simbolo.setToolTipText(fita == null ? null : "Posição " + posicao + ": " + valor);
+            simbolo.setFont(MONO.deriveFont(Font.BOLD, 17f));
+            if (ativa) {
+                simbolo.setForeground(textoSelecao);
+            }
+
+            celula.add(indice, BorderLayout.NORTH);
+            celula.add(simbolo, BorderLayout.CENTER);
+            painelCelulas.add(celula);
+        }
+        painelCelulas.revalidate();
+        painelCelulas.repaint();
+    }
+
+    private void avancar(int limite) {
+        if (!podeExecutar()) {
+            return;
+        }
+        StringBuilder registro = new StringBuilder();
+        for (int i = 0; i < limite && podeExecutar(); i++) {
+            maquina.passo();
+            var regra = maquina.getUltimaTransicao();
+            registro.append("%d   (%s, %s) → (%s, %s, %c)%n".formatted(
                     maquina.getPassos(), regra.origem(), regra.ler(),
                     regra.destino(), regra.escrever(), regra.direcao()));
-            historico.setCaretPosition(historico.getDocument().getLength());
         }
+        boolean limiteAtingido = limite > 1 && podeExecutar();
+        if (limiteAtingido) {
+            registro.append("Limite de 1.000 passos atingido.\n");
+        }
+        historico.append(registro.toString());
+        historico.setCaretPosition(historico.getDocument().getLength());
+        atualizar(limiteAtingido);
+    }
+
+    private void preencherExemplo() {
+        estados.setText("inicio busca volta confere aceita rejeita");
+        entrada.setText("0 1");
+        alfabeto.setText("0 1 X Y _");
+        branco.setText("_");
+        inicial.setText("inicio");
+        aceita.setText("aceita");
+        rejeita.setText("rejeita");
+        cadeia.setText("0 0 1 1");
+        regras.setText(REGRAS_EXEMPLO);
+        regras.setCaretPosition(0);
+        carregar();
+    }
+
+    private JPanel montarInterface() {
+        List<JTextComponent> editores = List.of(estados, entrada, alfabeto, branco,
+                inicial, aceita, rejeita, cadeia, regras);
+        DocumentListener alteracao = new DocumentListener() {
+            private void invalidar() {
+                if (maquina != null) {
+                    descarregar("Configuração alterada. Use Carregar / reiniciar para aplicar.");
+                }
+            }
+
+            @Override public void insertUpdate(DocumentEvent evento) { invalidar(); }
+            @Override public void removeUpdate(DocumentEvent evento) { invalidar(); }
+            @Override public void changedUpdate(DocumentEvent evento) { invalidar(); }
+        };
+        editores.forEach(editor -> editor.getDocument().addDocumentListener(alteracao));
+
+        JButton btnCarregar = botao("Carregar / reiniciar");
+        JButton btnExemplo = botao("Restaurar exemplo");
+        JButton btnLimpar = botao("Limpar tudo");
+        cadeia.addActionListener(e -> carregar());
+        btnCarregar.addActionListener(e -> carregar());
+        btnExemplo.addActionListener(e -> preencherExemplo());
+        btnLimpar.addActionListener(e -> {
+            descarregar("Preencha a definição ou restaure o exemplo.");
+            editores.forEach(editor -> editor.setText(""));
+            estados.requestFocusInWindow();
+        });
+        btnPasso.addActionListener(e -> {
+            pararAnimacao();
+            avancar(1);
+        });
+        btnPlayPause.addActionListener(e -> {
+            if (timerAnimacao.isRunning()) {
+                pararAnimacao();
+            } else if (podeExecutar()) {
+                timerAnimacao.setInitialDelay(sliderVelocidade.getValue());
+                timerAnimacao.start();
+                btnPlayPause.setText("Pausar");
+            }
+            atualizar(false);
+        });
+        btnLote.addActionListener(e -> {
+            pararAnimacao();
+            avancar(1000);
+        });
+        sliderVelocidade.setOpaque(false);
+        sliderVelocidade.setInverted(true);
+        sliderVelocidade.setPreferredSize(new Dimension(92, 24));
+        sliderVelocidade.setToolTipText("Arraste para a direita para acelerar");
+        sliderVelocidade.addChangeListener(e -> timerAnimacao.setDelay(sliderVelocidade.getValue()));
+
+        JPanel campos = new JPanel();
+        campos.setLayout(new BoxLayout(campos, BoxLayout.Y_AXIS));
+        campos.setOpaque(false);
+        adicionarLinha(campos, titulo("Definição da máquina"), 7);
+        adicionarLinha(campos, campo("Estados", estados), 7);
+        adicionarLinha(campos, campo("Alfabeto de entrada", entrada), 7);
+        adicionarLinha(campos, campo("Alfabeto da fita", alfabeto), 7);
+        JPanel finais = new JPanel(new GridLayout(2, 2, 9, 7));
+        finais.setOpaque(false);
+        finais.add(campo("Símbolo branco", branco));
+        finais.add(campo("Estado inicial", inicial));
+        finais.add(campo("Aceitação", aceita));
+        finais.add(campo("Rejeição", rejeita));
+        adicionarLinha(campos, finais, 0);
+
+        JPanel definicao = new JPanel(new BorderLayout(0, 12));
+        definicao.setBorder(new EmptyBorder(0, 0, 0, 8));
+        definicao.add(campos, BorderLayout.NORTH);
+        JPanel transicoes = new JPanel(new BorderLayout(0, 4));
+        transicoes.setOpaque(false);
+        transicoes.add(titulo("Transições"), BorderLayout.NORTH);
+        JLabel formato = rotulo("origem  leitura  destino  escrita  D/E");
+        formato.setFont(MONO.deriveFont(12f));
+        formato.setLabelFor(regras);
+        transicoes.add(campoPainel(formato, editor(regras)), BorderLayout.CENTER);
+        definicao.add(transicoes, BorderLayout.CENTER);
+        JPanel acoes = linha();
+        acoes.add(btnExemplo);
+        acoes.add(btnLimpar);
+        definicao.add(acoes, BorderLayout.SOUTH);
+
+        JPanel entradaTeste = campo("Cadeia de entrada", cadeia);
+        entradaTeste.add(btnCarregar, BorderLayout.EAST);
+        cadeia.setToolTipText("Separe os símbolos por espaços. Vazio testa a palavra vazia.");
+
+        JPanel execucao = new JPanel();
+        execucao.setLayout(new BoxLayout(execucao, BoxLayout.Y_AXIS));
+        adicionarLinha(execucao, entradaTeste, 10);
+
+        JPanel cabecalhoFita = new JPanel(new BorderLayout());
+        cabecalhoFita.setOpaque(false);
+        cabecalhoFita.add(titulo("Fita"), BorderLayout.WEST);
+        cabecalhoFita.add(lblCabecote, BorderLayout.EAST);
+        adicionarLinha(execucao, cabecalhoFita, 6);
+        painelCelulas.setPreferredSize(new Dimension(1, 52));
+        adicionarLinha(execucao, painelCelulas, 8);
+
+        JPanel indicadores = new JPanel(new GridLayout(1, 3, 10, 0));
+        indicadores.setOpaque(false);
+        indicadores.add(campo("Estado atual", lblEstado));
+        indicadores.add(campo("Passos", lblPassos));
+        indicadores.add(campo("Situação", lblSituacao));
+        lblEstado.setFont(MONO.deriveFont(Font.BOLD));
+        lblPassos.setFont(MONO.deriveFont(Font.BOLD));
+        lblSituacao.setFont(lblSituacao.getFont().deriveFont(Font.BOLD));
+        adicionarLinha(execucao, indicadores, 8);
+
+        mensagem.setFont(UIManager.getFont("Label.font"));
+        mensagem.setBackground(execucao.getBackground());
+        mensagem.setEditable(false);
+        mensagem.setLineWrap(true);
+        mensagem.setWrapStyleWord(true);
+        JScrollPane scrollMensagem = new JScrollPane(mensagem,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollMensagem.setBorder(BorderFactory.createEmptyBorder());
+        adicionarLinha(execucao, scrollMensagem, 5);
+
+        JPanel controles = linha();
+        controles.add(btnPasso);
+        controles.add(btnPlayPause);
+        controles.add(btnLote);
+        JLabel velocidade = rotulo("Velocidade");
+        velocidade.setLabelFor(sliderVelocidade);
+        controles.add(velocidade);
+        controles.add(sliderVelocidade);
+        adicionarLinha(execucao, controles, 8);
+
+        historico.setEditable(false);
+        JPanel simulacao = new JPanel(new BorderLayout(0, 8));
+        simulacao.setBorder(new EmptyBorder(0, 8, 0, 0));
+        simulacao.add(execucao, BorderLayout.NORTH);
+        simulacao.add(campo("Histórico de passos", editor(historico)), BorderLayout.CENTER);
+
+        JSplitPane bancada = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, definicao, simulacao);
+        bancada.setBorder(null);
+        bancada.setDividerSize(6);
+        bancada.setDividerLocation(350);
+        definicao.setMinimumSize(new Dimension(285, 0));
+        simulacao.setMinimumSize(new Dimension(580, 0));
+
+        JPanel raiz = new JPanel(new BorderLayout());
+        raiz.setBorder(new EmptyBorder(10, 10, 10, 10));
+        raiz.add(bancada, BorderLayout.CENTER);
+        preencherExemplo();
+        return raiz;
+    }
+
+    private static JPanel campoPainel(JLabel rotulo, JComponent conteudo) {
+        JPanel painel = new JPanel(new BorderLayout(0, 4));
+        painel.setOpaque(false);
+        painel.add(rotulo, BorderLayout.NORTH);
+        painel.add(conteudo, BorderLayout.CENTER);
+        return painel;
+    }
+
+    private static void adicionarLinha(JPanel painel, JComponent componente, int espaco) {
+        componente.setAlignmentX(Component.LEFT_ALIGNMENT);
+        componente.setMaximumSize(new Dimension(Integer.MAX_VALUE, componente.getPreferredSize().height));
+        painel.add(componente);
+        painel.add(Box.createVerticalStrut(espaco));
     }
 
     private void abrir() {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
+        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
+            // O Swing mantém sua aparência padrão se a aparência do sistema estiver indisponível.
         }
 
         JFrame janela = new JFrame("Simulador de Máquina de Turing");
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-        JPanel raiz = new JPanel(new BorderLayout(0, 10));
-        raiz.setBackground(COR_FUNDO);
-        raiz.setBorder(new EmptyBorder(12, 16, 12, 16));
-
-        JLabel titulo = new JLabel("Simulador de Máquina de Turing");
-        titulo.setFont(FONTE_TITULO);
-        titulo.setForeground(COR_TEXTO);
-        raiz.add(titulo, BorderLayout.NORTH);
-
-        // Botões principais
-        JButton btnCarregar = criarBotao("Carregar / Reiniciar", true);
-        JButton btnExecutar = criarBotao("Até 1.000 passos", false);
-        JButton btnExemplo = criarBotao("Restaurar exemplo", false);
-        JButton btnLimpar = criarBotao("Limpar tudo", false);
-
-        btnPasso.setEnabled(false);
-        btnPlayPause.setEnabled(false);
-
-        sliderVelocidade.setOpaque(false);
-        sliderVelocidade.setInverted(true);
-        sliderVelocidade.setPreferredSize(new Dimension(130, 24));
-        sliderVelocidade.setToolTipText("Velocidade do Play");
-        sliderVelocidade.addChangeListener(e -> {
-            if (timerAnimacao != null) {
-                timerAnimacao.setDelay(sliderVelocidade.getValue());
-            }
-        });
-
-        timerAnimacao = new Timer(sliderVelocidade.getValue(), e -> {
-            if (maquina != null && maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO) {
-                executarPasso();
-                atualizar();
-            } else {
-                pararAnimacao();
-            }
-        });
-
-        // Ações
-        btnCarregar.addActionListener(evento -> {
-            pararAnimacao();
-            try {
-                maquina = new MaquinaTuring(
-                        conjunto(estados), conjunto(entrada), conjunto(alfabeto),
-                        branco.getText().strip(), inicial.getText().strip(),
-                        aceita.getText().strip(), rejeita.getText().strip(),
-                        lerRegras(), elementos(cadeia.getText()));
-                historico.setText("Máquina carregada com sucesso.\n");
-                atualizar();
-            } catch (IllegalArgumentException erro) {
-                JOptionPane.showMessageDialog(janela, erro.getMessage(),
-                        "Definição inválida", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-
-        btnPasso.addActionListener(evento -> {
-            pararAnimacao();
-            executarPasso();
-            atualizar();
-        });
-
-        btnPlayPause.addActionListener(evento -> {
-            if (maquina == null || maquina.getSituacao() != MaquinaTuring.Situacao.EM_EXECUCAO) {
-                return;
-            }
-            if (timerAnimacao.isRunning()) {
-                pararAnimacao();
-            } else {
-                timerAnimacao.setDelay(sliderVelocidade.getValue());
-                timerAnimacao.start();
-                btnPlayPause.setText("Pausar");
-            }
-        });
-
-        btnExecutar.addActionListener(evento -> {
-            pararAnimacao();
-            if (maquina == null) {
-                return;
-            }
-            for (int i = 0; i < 1000 && maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO; i++) {
-                executarPasso();
-            }
-            if (maquina.getSituacao() == MaquinaTuring.Situacao.EM_EXECUCAO) {
-                historico.append("Limite de 1.000 passos atingido. A execução pode continuar.\n");
-            }
-            atualizar();
-        });
-
-        btnExemplo.addActionListener(evento -> {
-            pararAnimacao();
-            estados.setText("inicio busca volta confere aceita rejeita");
-            entrada.setText("0 1");
-            alfabeto.setText("0 1 X Y _");
-            branco.setText("_");
-            inicial.setText("inicio");
-            aceita.setText("aceita");
-            rejeita.setText("rejeita");
-            cadeia.setText("0 0 1 1");
-            regras.setText(REGRAS_EXEMPLO);
-            btnCarregar.doClick(0);
-        });
-
-        btnLimpar.addActionListener(evento -> {
-            pararAnimacao();
-            for (JTextField campo : List.of(estados, entrada, alfabeto, branco, inicial, aceita, rejeita, cadeia)) {
-                campo.setText("");
-            }
-            regras.setText("");
-            historico.setText("");
-            maquina = null;
-            lblEstado.setText("-");
-            lblPassos.setText("0");
-            lblSituacao.setText("Aguardando carregamento");
-            lblSituacao.setForeground(COR_TEXTO_SUAVE);
-            lblExplicacao.setText("Configure a máquina ou clique em \"Restaurar exemplo\".");
-            painelCelulas.removeAll();
-            painelCelulas.revalidate();
-            painelCelulas.repaint();
-            btnPasso.setEnabled(false);
-            btnPlayPause.setEnabled(false);
-        });
-
-        // ================= ABA 1: SIMULAÇÃO (APRESENTAÇÃO) =================
-        JPanel abaSimulacao = new JPanel(new BorderLayout(0, 12));
-        abaSimulacao.setBackground(COR_FUNDO);
-        abaSimulacao.setBorder(new EmptyBorder(12, 12, 12, 12));
-
-        // Barra superior da simulação: Cadeia de entrada + Carregar
-        JPanel cartaoEntrada = criarCartao("Entrada para teste");
-        JPanel linhaEntrada = new JPanel(new BorderLayout(10, 0));
-        linhaEntrada.setOpaque(false);
-        linhaEntrada.add(cadeia, BorderLayout.CENTER);
-        JPanel botoesEntrada = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        botoesEntrada.setOpaque(false);
-        botoesEntrada.add(btnCarregar);
-        botoesEntrada.add(btnExemplo);
-        linhaEntrada.add(botoesEntrada, BorderLayout.EAST);
-        cartaoEntrada.add(linhaEntrada, BorderLayout.CENTER);
-        abaSimulacao.add(cartaoEntrada, BorderLayout.NORTH);
-
-        // Centro da simulação: Indicadores + Fita + Explicação + Controles
-        JPanel cartaoFita = criarCartao("Fita e Execução");
-        JPanel corpoFita = new JPanel(new BorderLayout(0, 12));
-        corpoFita.setOpaque(false);
-
-        JPanel indicadores = new JPanel(new GridLayout(1, 3, 12, 0));
-        indicadores.setOpaque(false);
-        indicadores.add(criarBlocoIndicador("ESTADO ATUAL", lblEstado));
-        indicadores.add(criarBlocoIndicador("PASSOS EXECUTADOS", lblPassos));
-        indicadores.add(criarBlocoIndicador("SITUAÇÃO", lblSituacao));
-        corpoFita.add(indicadores, BorderLayout.NORTH);
-
-        painelCelulas.setOpaque(false);
-        painelCelulas.setPreferredSize(new Dimension(820, 104));
-        corpoFita.add(painelCelulas, BorderLayout.CENTER);
-
-        // Explicação em português claro + Controles
-        JPanel rodapeFita = new JPanel(new BorderLayout(0, 10));
-        rodapeFita.setOpaque(false);
-
-        lblExplicacao.setFont(FONTE_UI);
-        lblExplicacao.setForeground(COR_TEXTO);
-        lblExplicacao.setOpaque(true);
-        lblExplicacao.setBackground(new Color(248, 250, 252));
-        lblExplicacao.setBorder(new CompoundBorder(
-                new LineBorder(COR_BORDA, 1, true),
-                new EmptyBorder(10, 12, 10, 12)));
-        rodapeFita.add(lblExplicacao, BorderLayout.NORTH);
-
-        JPanel barraControles = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        barraControles.setOpaque(false);
-        barraControles.add(btnPasso);
-        barraControles.add(btnPlayPause);
-        JLabel rotuloVel = new JLabel("Velocidade:");
-        rotuloVel.setFont(FONTE_UI);
-        rotuloVel.setForeground(COR_TEXTO_SUAVE);
-        barraControles.add(rotuloVel);
-        barraControles.add(sliderVelocidade);
-        barraControles.add(btnExecutar);
-        rodapeFita.add(barraControles, BorderLayout.SOUTH);
-
-        corpoFita.add(rodapeFita, BorderLayout.SOUTH);
-        cartaoFita.add(corpoFita, BorderLayout.CENTER);
-        abaSimulacao.add(cartaoFita, BorderLayout.CENTER);
-
-        // Rodapé da simulação: Histórico
-        historico.setFont(FONTE_MONO);
-        historico.setForeground(COR_TEXTO);
-        historico.setEditable(false);
-        historico.setBackground(new Color(248, 250, 252));
-        historico.setBorder(new EmptyBorder(6, 8, 6, 8));
-
-        JPanel cartaoHistorico = criarCartao("Histórico de passos");
-        JScrollPane scrollHistorico = new JScrollPane(historico);
-        scrollHistorico.setBorder(new LineBorder(COR_BORDA, 1, true));
-        cartaoHistorico.add(scrollHistorico, BorderLayout.CENTER);
-        abaSimulacao.add(cartaoHistorico, BorderLayout.SOUTH);
-
-        // ================= ABA 2: DEFINIÇÃO FORMAL =================
-        JPanel abaConfig = new JPanel(new BorderLayout(0, 12));
-        abaConfig.setBackground(COR_FUNDO);
-        abaConfig.setBorder(new EmptyBorder(12, 12, 12, 12));
-
-        JPanel cartaoDefinicao = criarCartao("Parâmetros da Máquina (separados por espaço)");
-        JPanel gradeCampos = new JPanel(new GridLayout(2, 4, 12, 10));
-        gradeCampos.setOpaque(false);
-        adicionarCampo(gradeCampos, "Estados", estados);
-        adicionarCampo(gradeCampos, "Alfabeto de entrada", entrada);
-        adicionarCampo(gradeCampos, "Alfabeto da fita", alfabeto);
-        adicionarCampo(gradeCampos, "Símbolo branco", branco);
-        adicionarCampo(gradeCampos, "Estado inicial", inicial);
-        adicionarCampo(gradeCampos, "Estado de aceitação", aceita);
-        adicionarCampo(gradeCampos, "Estado de rejeição", rejeita);
-        cartaoDefinicao.add(gradeCampos, BorderLayout.CENTER);
-        abaConfig.add(cartaoDefinicao, BorderLayout.NORTH);
-
-        regras.setFont(FONTE_MONO);
-        regras.setForeground(COR_TEXTO);
-        regras.setBorder(new EmptyBorder(8, 10, 8, 10));
-
-        JPanel cartaoRegras = criarCartao("Regras de Transição (origem  leitura  destino  escrita  D/E)");
-        JScrollPane scrollRegras = new JScrollPane(regras);
-        scrollRegras.setBorder(new LineBorder(COR_BORDA, 1, true));
-        cartaoRegras.add(scrollRegras, BorderLayout.CENTER);
-
-        JPanel rodapeConfig = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rodapeConfig.setOpaque(false);
-        rodapeConfig.add(btnLimpar);
-        cartaoRegras.add(rodapeConfig, BorderLayout.SOUTH);
-        abaConfig.add(cartaoRegras, BorderLayout.CENTER);
-
-        // Abas
-        JTabbedPane abas = new JTabbedPane();
-        abas.setFont(FONTE_UI_NEGRITO);
-        abas.addTab("1. Simulação (Apresentação)", abaSimulacao);
-        abas.addTab("2. Definição Formal e Regras", abaConfig);
-        raiz.add(abas, BorderLayout.CENTER);
-
-        janela.setContentPane(raiz);
-        janela.setMinimumSize(new Dimension(920, 680));
-        janela.pack();
+        janela.setContentPane(montarInterface());
+        janela.setMinimumSize(new Dimension(950, 620));
+        janela.setSize(1070, 650);
         janela.setLocationRelativeTo(null);
         janela.setVisible(true);
-
-        // Já carrega o exemplo automaticamente ao abrir para facilitar a apresentação
-        btnCarregar.doClick(0);
     }
 
     public static void main(String[] args) {
